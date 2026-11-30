@@ -34,6 +34,8 @@ public class tridentspearClient {
     // 확정 시점에 들고 있던 아이템과 손 (도중에 바뀌면 취소하려고 기억해 둔다)
     private static Item latchedItem = null;
     private static InteractionHand latchedHand = null;
+    // 던지기 차징을 시작한 플레이어(나)의 엔티티 번호. 자세 표시를 지울 때 쓴다
+    private static int latchedEntityId = -1;
 
     public tridentspearClient(ModContainer container) {
         // Allows NeoForge to create a config screen for this mod's configs.
@@ -73,6 +75,8 @@ public class tridentspearClient {
                 throwChargeTicks = 1;
                 latchedHand = player.getUsedItemHand();
                 latchedItem = player.getUseItem().getItem();
+                latchedEntityId = player.getId();
+                ThrowPoseState.set(latchedEntityId, latchedHand, throwChargeTicks);
                 tridentspear.LOGGER.info("[throw] START item={} rightUsingTicks={}",
                         BuiltInRegistries.ITEM.getKey(latchedItem),
                         player.getTicksUsingItem());
@@ -89,6 +93,7 @@ public class tridentspearClient {
 
         if (attackDown) {
             throwChargeTicks++;
+            ThrowPoseState.set(latchedEntityId, latchedHand, throwChargeTicks);
         } else {
             // 좌클릭을 뗀 순간 = 던지는 순간
             boolean enough = throwChargeTicks >= MIN_THROW_CHARGE_TICKS;
@@ -115,6 +120,11 @@ public class tridentspearClient {
     }
 
     private static void resetThrow() {
+        // 던지기 자세 표시를 지운다
+        if (latchedEntityId != -1) {
+            ThrowPoseState.clear(latchedEntityId);
+            latchedEntityId = -1;
+        }
         throwCharging = false;
         throwChargeTicks = 0;
         latchedItem = null;
