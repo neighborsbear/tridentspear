@@ -66,6 +66,9 @@ public class ServerPayloadHandler {
 
         level.addFreshEntity(thrown);
 
+        // 던지는 소리: 지금은 바닐라 삼지창 소리를 쓴다 (나중에 아이템별 소리로 확장)
+        thrown.playSound(ThrowSounds.forStack(thrownStack), 1.0F, 1.0F);
+
         // 진행 중이던 우클릭 차징(돌격)은 끝낸다
         player.stopUsingItem();
 

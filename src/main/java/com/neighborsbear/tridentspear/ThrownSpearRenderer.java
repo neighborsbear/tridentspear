@@ -16,7 +16,7 @@ public class ThrownSpearRenderer extends EntityRenderer<ThrownSpear, ThrownSpear
 
     // ---- 보정값 (처음에는 모두 0, 시험하면서 조정한다) ----
     // 손에 든 모델의 기울기를 날아가는 방향에 맞추는 회전 (도 단위)
-    private static final float MODEL_ROT_X = 0.0F;
+    private static final float MODEL_ROT_X = 180.0F;
     private static final float MODEL_ROT_Y = 0.0F;
     private static final float MODEL_ROT_Z = 0.0F;
     // 회전한 뒤 모델을 밀어주는 거리 (블록 단위). 창끝이 벽에 닿는 위치를 맞추는 용도

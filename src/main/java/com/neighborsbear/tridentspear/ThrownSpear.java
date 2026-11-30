@@ -31,9 +31,6 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
     private static final EntityDataAccessor<ItemStack> DATA_SPEAR_ITEM =
             SynchedEntityData.defineId(ThrownSpear.class, EntityDataSerializers.ITEM_STACK);
 
-    // 임시 기본 피해량 (다음 단계에서 창 아이템의 공격력을 읽도록 바꾼다)
-    private static final float TEMP_BASE_DAMAGE = 8.0F;
-
     // 이미 피해를 줬는지 (한 번 맞히면 더 이상 다른 대상을 맞히지 않는다)
     private boolean dealtDamage = false;
 
@@ -66,10 +63,11 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         return new ItemStack(Items.STICK);
     }
 
-    // 인챈트 효과는 던진 아이템에서 읽는다
+    // 인챈트 효과는 던진 아이템에서 읽는다.
+    // 서버에서는 줍기용 원본 스택을, 클라이언트에서는 동기화된 스택을 쓴다 (클라이언트는 원본 스택을 모른다)
     @Override
     public ItemStack getWeaponItem() {
-        return this.getPickupItemStackOrigin();
+        return this.level().isClientSide() ? this.getItem() : this.getPickupItemStackOrigin();
     }
 
     @Override
@@ -109,10 +107,15 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         Entity attacker = owner == null ? this : owner;
         DamageSource source = this.damageSources().trident(this, attacker);
 
-        float damage = TEMP_BASE_DAMAGE;
+        // 던진 창 아이템의 공격 피해를 읽는다 (최소 피해보다 낮으면 최소 피해)
+        float damage = ThrowDamage.fromStack(this.getWeaponItem());
         if (this.level() instanceof ServerLevel serverLevel) {
             // 날카로움 같은 인챈트 효과를 던진 아이템 기준으로 반영한다
             damage = EnchantmentHelper.modifyDamage(serverLevel, this.getWeaponItem(), target, source, damage);
+        }
+
+        if (!this.level().isClientSide()) {
+            tridentspear.LOGGER.info("[spear] hit target={} damage={}", target.getName().getString(), damage);
         }
 
         this.dealtDamage = true;
