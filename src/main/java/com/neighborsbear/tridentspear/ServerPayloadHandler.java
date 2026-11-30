@@ -1,0 +1,79 @@
+package com.neighborsbear.tridentspear;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+public class ServerPayloadHandler {
+    // 클라이언트가 보낸 값을 그대로 믿지 않고, 서버도 최소 차징 틱을 다시 확인한다
+    private static final int MIN_THROW_CHARGE_TICKS = 10;
+
+    // 서버의 메인 스레드에서 실행된다
+    public static void handleThrowRequest(final ThrowRequestPayload payload, final IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+
+        InteractionHand hand = payload.offHand() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        ItemStack stack = player.getItemInHand(hand);
+
+        tridentspear.LOGGER.info("[server] throw request player={} hand={} chargeTicks={} item={}",
+                player.getName().getString(),
+                hand,
+                payload.chargeTicks(),
+                BuiltInRegistries.ITEM.getKey(stack.getItem()));
+
+        // 던질 수 있는 아이템인지 서버가 다시 확인한다 (지금은 창의 돌격 컴포넌트가 있는 아이템)
+        if (stack.isEmpty() || !stack.has(DataComponents.KINETIC_WEAPON)) {
+            tridentspear.LOGGER.info("[server] throw rejected: not a throwable item");
+            return;
+        }
+        if (payload.chargeTicks() < MIN_THROW_CHARGE_TICKS) {
+            tridentspear.LOGGER.info("[server] throw rejected: charge too short");
+            return;
+        }
+
+        boolean creative = player.getAbilities().instabuild;
+
+        // 내구도가 마지막 1칸이면 던질 수 없다 (바닐라 삼지창과 같은 규칙, 크리에이티브는 제외)
+        if (!creative && stack.nextDamageWillBreak()) {
+            tridentspear.LOGGER.info("[server] throw rejected: last durability point");
+            return;
+        }
+
+        // 던질 창 1개의 복사본을 만들고, 던질 때 내구도를 1 깎는다
+        ItemStack thrownStack = stack.copyWithCount(1);
+        thrownStack.hurtWithoutBreaking(1, player);
+
+        // 바닐라 투척 엔티티를 임시로 재사용한다 (모양과 피해량은 삼지창 기준)
+        ThrownTrident thrown = new ThrownTrident(level, player, thrownStack);
+        thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 2.5F, 1.0F);
+
+        if (creative) {
+            // 크리에이티브: 손에 창이 그대로 남으므로, 던진 창은 크리에이티브만 주울 수 있게 한다
+            thrown.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
+        } else {
+            // 서바이벌: 손에서 창이 사라진다
+            player.setItemInHand(hand, ItemStack.EMPTY);
+        }
+
+        level.addFreshEntity(thrown);
+
+        // 진행 중이던 우클릭 차징(돌격)은 끝낸다
+        player.stopUsingItem();
+
+        tridentspear.LOGGER.info("[server] threw item={} durability={}/{}",
+                BuiltInRegistries.ITEM.getKey(thrownStack.getItem()),
+                thrownStack.getMaxDamage() - thrownStack.getDamageValue(),
+                thrownStack.getMaxDamage());
+    }
+}
