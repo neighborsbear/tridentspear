@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -54,8 +53,7 @@ public class ServerPayloadHandler {
         ItemStack thrownStack = stack.copyWithCount(1);
         thrownStack.hurtWithoutBreaking(1, player);
 
-        // 바닐라 투척 엔티티를 임시로 재사용한다 (모양과 피해량은 삼지창 기준)
-        ThrownTrident thrown = new ThrownTrident(level, player, thrownStack);
+        ThrownSpear thrown = new ThrownSpear(level, player, thrownStack);
         thrown.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 2.5F, 1.0F);
 
         if (creative) {
