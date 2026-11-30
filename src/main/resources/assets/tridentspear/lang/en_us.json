@@ -1,0 +1,13 @@
+{
+  "itemGroup.tridentspear": "Example Mod Tab",
+  "block.tridentspear.example_block": "Example Block",
+  "item.tridentspear.example_item": "Example Item",
+
+  "tridentspear.configuration.title": "trident spear Configs",
+  "tridentspear.configuration.section.tridentspear.common.toml": "trident spear Configs",
+  "tridentspear.configuration.section.tridentspear.common.toml.title": "trident spear Configs",
+  "tridentspear.configuration.items": "Item List",
+  "tridentspear.configuration.logDirtBlock": "Log Dirt Block",
+  "tridentspear.configuration.magicNumberIntroduction": "Magic Number Text",
+  "tridentspear.configuration.magicNumber": "Magic Number"
+}
