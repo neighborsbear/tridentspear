@@ -3,6 +3,7 @@ package com.neighborsbear.tridentspear;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,7 +20,7 @@ public class ModClientExtensions {
         for (Item item : BuiltInRegistries.ITEM) {
             // 지금은 바닐라 창(돌격 컴포넌트가 있는 아이템)만 등록한다. 다른 모드 창은 호환 단계에서 다룬다
             boolean vanilla = "minecraft".equals(BuiltInRegistries.ITEM.getKey(item).getNamespace());
-            if (vanilla && item.getDefaultInstance().has(DataComponents.KINETIC_WEAPON)) {
+            if (vanilla && (item == Items.TRIDENT || item.getDefaultInstance().has(DataComponents.KINETIC_WEAPON))) {
                 event.registerItem(extensions, item);
                 count++;
             }

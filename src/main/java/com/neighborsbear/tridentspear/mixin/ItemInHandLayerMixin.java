@@ -27,6 +27,6 @@ public abstract class ItemInHandLayerMixin {
     private void tridentspear$flipThrownSpear(ArmedEntityRenderState renderState,
                                               ItemStackRenderState itemStackRenderState, ItemStack item, HumanoidArm arm, PoseStack poseStack,
                                               SubmitNodeCollector nodeCollector, int packedLight, CallbackInfo ci) {
-        SpearHandFlip.apply(renderState, arm, poseStack);
+        SpearHandFlip.apply(renderState, arm, poseStack, item);
     }
 }
