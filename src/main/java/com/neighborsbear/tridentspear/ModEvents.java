@@ -27,9 +27,9 @@ public class ModEvents {
         }
     }
 
-    // 급류가 붙은 삼지창도 물 밖에서 우클릭 차징(돌격)이 되게 한다.
-    // 바닐라 삼지창은 "급류가 있는데 물 밖이면 우클릭 자체를 거부"하지만, 지금은 돌격이 있으니 그러면 안 된다.
-    // 던지기는 별도로 막는다 (물이나 비 속에서만 급류 모션으로 나간다)
+    // 바닐라 삼지창의 use()는 "급류가 있는데 물 밖" 또는 "다음 사용에 부서질 내구도(마지막 1칸)"일 때
+    // 우클릭 자체를 거부한다. 지금은 돌격이 있으니, 그런 경우에도 우클릭 차징(돌격)은 되게 한다.
+    // 던지기는 따로 막는다 (클라이언트와 서버가 같은 규칙으로 거부한다)
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         ItemStack stack = event.getItemStack();
@@ -37,10 +37,10 @@ public class ModEvents {
         if (!(stack.getItem() instanceof TridentItem) || !stack.has(DataComponents.KINETIC_WEAPON)) {
             return;
         }
-        // 바닐라가 거부할 상황만 가로챈다: 급류가 있고, 물 밖이고, 내구도가 남아 있을 때
-        if (SpearRiptide.strength(player, stack) > 0.0F
-                && !player.isInWaterOrRain()
-                && !stack.nextDamageWillBreak()) {
+        boolean riptideOutOfWater = SpearRiptide.strength(player, stack) > 0.0F && !player.isInWaterOrRain();
+        boolean lastDurability = stack.nextDamageWillBreak();
+        // 바닐라가 거부할 상황만 가로챈다. 그 외에는 바닐라 동작 그대로다
+        if (riptideOutOfWater || lastDurability) {
             // 바닐라 use()가 하는 일과 같다: 사용을 시작한다 (클라이언트와 서버 양쪽에서 실행된다)
             player.startUsingItem(event.getHand());
             event.setCancellationResult(InteractionResult.CONSUME);

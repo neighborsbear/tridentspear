@@ -8,18 +8,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
-// This class will not load on dedicated servers. Accessing client side code from here is safe.
+// 클라이언트에서만 로드된다. 던지기 입력(우클릭 중 좌클릭 차징)을 처리한다
 @Mod(value = tridentspear.MODID, dist = Dist.CLIENT)
-// You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent
 @EventBusSubscriber(modid = tridentspear.MODID, value = Dist.CLIENT)
 public class tridentspearClient {
     // 던지기 차징이 이 틱(20틱 = 1초) 이상이어야 "충분히 차징한 것"으로 본다 (바닐라 삼지창 기준값)
@@ -37,23 +32,14 @@ public class tridentspearClient {
     // 던지기 차징을 시작한 플레이어(나)의 엔티티 번호. 자세 표시를 지울 때 쓴다
     private static int latchedEntityId = -1;
 
-    public tridentspearClient(ModContainer container) {
-        // Allows NeoForge to create a config screen for this mod's configs.
-        // The config screen is accessed by going to the Mods screen > clicking on your mod > clicking on config.
-        // Do not forget to add translations for your config options to the en_us.json file.
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
-    }
-
-    @SubscribeEvent
-    static void onClientSetup(FMLClientSetupEvent event) {
-        // Some client setup code
-        tridentspear.LOGGER.info("HELLO FROM CLIENT SETUP");
-        tridentspear.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
-    }
-
-    // 급류가 붙어 있는데 물이나 비 밖이라서, 던지기를 할 수 없는 상태인지
-    private static boolean riptideBlocked(LocalPlayer player, ItemStack stack) {
-        return SpearRiptide.strength(player, stack) > 0.0F && !player.isInWaterOrRain();
+    // 지금은 던질 수 없는 상태인지
+    // - 급류가 있는데 물이나 비 밖일 때
+    // - 서바이벌에서 내구도가 마지막 1칸일 때 (바닐라 삼지창과 같은 규칙)
+    // 서버도 같은 규칙으로 거부한다. 던질 수 없으면 던지기 차징 자세도 나오지 않게 한다.
+    private static boolean cannotThrow(LocalPlayer player, ItemStack stack) {
+        boolean riptideOutOfWater = SpearRiptide.strength(player, stack) > 0.0F && !player.isInWaterOrRain();
+        boolean lastDurability = !player.getAbilities().instabuild && stack.nextDamageWillBreak();
+        return riptideOutOfWater || lastDurability;
     }
 
     // 매 클라이언트 틱(1초에 20번)마다 실행된다
@@ -76,9 +62,8 @@ public class tridentspearClient {
         if (!throwCharging) {
             // 아직 확정 전: 우클릭 차징(아이템 사용) 중에 좌클릭을 새로 누르면 즉시 던지기 차징을 시작한다
             if (player.isUsingItem() && attackPressed) {
-                // 38단계: 급류가 붙어 있는데 물이나 비 밖이면 던지기 차징을 시작하지 않는다
-                // (던질 수 없으니 자세도 나오지 않게 한다. 우클릭 돌격은 그대로 된다)
-                if (riptideBlocked(player, player.getUseItem())) {
+                // 던질 수 없는 상태면 던지기 차징을 시작하지 않는다 (자세도 나오지 않게 한다. 우클릭 돌격은 그대로 된다)
+                if (cannotThrow(player, player.getUseItem())) {
                     return;
                 }
                 throwCharging = true;
@@ -87,7 +72,7 @@ public class tridentspearClient {
                 latchedItem = player.getUseItem().getItem();
                 latchedEntityId = player.getId();
                 ThrowPoseState.set(latchedEntityId, latchedHand, throwChargeTicks);
-                tridentspear.LOGGER.info("[throw] START item={} rightUsingTicks={}",
+                tridentspear.LOGGER.debug("[throw] START item={} rightUsingTicks={}",
                         BuiltInRegistries.ITEM.getKey(latchedItem),
                         player.getTicksUsingItem());
             }
@@ -101,9 +86,9 @@ public class tridentspearClient {
             return;
         }
 
-        // 38단계: 물에서 차징을 시작했다가 물 밖으로 나가면 던지기 차징을 취소한다 (자세도 같이 사라진다)
-        if (riptideBlocked(player, held)) {
-            cancelThrow("riptide out of water");
+        // 차징 도중 던질 수 없는 상태가 되면 던지기 차징을 취소한다 (자세도 같이 사라진다)
+        if (cannotThrow(player, held)) {
+            cancelThrow("cannot throw");
             return;
         }
 
@@ -113,7 +98,7 @@ public class tridentspearClient {
         } else {
             // 좌클릭을 뗀 순간 = 던지는 순간
             boolean enough = throwChargeTicks >= MIN_THROW_CHARGE_TICKS;
-            tridentspear.LOGGER.info("[throw] RELEASE item={} chargeTicks={} enough={}",
+            tridentspear.LOGGER.debug("[throw] RELEASE item={} chargeTicks={} enough={}",
                     BuiltInRegistries.ITEM.getKey(latchedItem),
                     throwChargeTicks,
                     enough);
@@ -121,14 +106,11 @@ public class tridentspearClient {
             if (enough) {
                 boolean offHand = latchedHand == InteractionHand.OFF_HAND;
                 ItemStack riptideStack = player.getItemInHand(latchedHand);
-                boolean lastDurability = !player.getAbilities().instabuild && riptideStack.nextDamageWillBreak();
                 if (SpearRiptide.strength(player, riptideStack) > 0.0F) {
-                    // 급류: 던지는 대신 돌진한다. 물이나 비 속에서만 쓸 수 있다 (바닐라 삼지창과 같은 규칙)
-                    if (player.isInWaterOrRain() && !lastDurability) {
-                        // 내 화면에서도 바로 움직이도록 클라이언트에서도 같은 동작을 한다
-                        SpearRiptide.launch(player, riptideStack);
-                        ClientPacketDistributor.sendToServer(new ThrowRequestPayload(offHand, throwChargeTicks));
-                    }
+                    // 급류: 던지는 대신 돌진한다 (던질 수 없는 상태는 위에서 이미 걸러졌다)
+                    // 내 화면에서도 바로 움직이도록 클라이언트에서도 같은 동작을 한다
+                    SpearRiptide.launch(player, riptideStack);
+                    ClientPacketDistributor.sendToServer(new ThrowRequestPayload(offHand, throwChargeTicks));
                 } else {
                     // 충분히 차징했을 때만 서버에 던져달라고 요청한다
                     ClientPacketDistributor.sendToServer(new ThrowRequestPayload(offHand, throwChargeTicks));
@@ -141,7 +123,7 @@ public class tridentspearClient {
     // 이유를 로그에 남기고 상태를 초기화한다 (던지기 차징 중이었을 때만 로그를 남긴다)
     private static void cancelThrow(String reason) {
         if (throwCharging) {
-            tridentspear.LOGGER.info("[throw] CANCEL reason={}", reason);
+            tridentspear.LOGGER.debug("[throw] CANCEL reason={}", reason);
         }
         resetThrow();
     }

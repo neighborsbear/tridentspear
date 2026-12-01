@@ -3,9 +3,12 @@ package com.neighborsbear.tridentspear;
 import java.util.Collection;
 import java.util.List;
 
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -19,6 +22,7 @@ import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -181,12 +185,14 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         }
 
         if (!this.level().isClientSide()) {
-            tridentspear.LOGGER.info("[spear] hit target={} damage={}", target.getName().getString(), damage);
+            tridentspear.LOGGER.debug("[spear] hit target={} damage={}", target.getName().getString(), damage);
         }
 
         this.dealtDamage = true;
 
         if (target.hurtOrSimulate(source, damage)) {
+            // 발전 과제: 던져서 몹에게 피해를 줬으면 발전 과제를 준다
+            awardThrowAdvancement();
             if (target.getType() == EntityType.ENDERMAN) {
                 return;
             }
@@ -203,6 +209,31 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         // 맞은 뒤에는 거의 멈춰서 아래로 떨어진다
         this.setDeltaMovement(this.getDeltaMovement().multiply(-0.01D, -0.1D, -0.01D));
         this.playSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.0F);
+    }
+
+    // 발전 과제: 던진 창이 몹에게 피해를 줬을 때 발전 과제를 준다
+    // - 삼지창: 바닐라 "준비하시고... 쏘세요!". 던진 삼지창이 바닐라 삼지창 엔티티가 아니라서
+    //           바닐라 조건에는 걸리지 않으므로 여기서 직접 준다
+    // - 그 외의 창: 이 모드의 "투창 명수"
+    private void awardThrowAdvancement() {
+        if (!(this.getOwner() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        Identifier id = this.getItem().getItem() instanceof TridentItem
+                ? Identifier.withDefaultNamespace("adventure/throw_trident")
+                : Identifier.fromNamespaceAndPath(tridentspear.MODID, "throw_spear");
+        AdvancementHolder advancement = serverLevel.getServer().getAdvancements().get(id);
+        if (advancement == null) {
+            return;
+        }
+        // 조건 이름을 몰라도 되도록, 아직 달성하지 않은 조건을 전부 달성시킨다
+        PlayerAdvancements advancements = player.getAdvancements();
+        for (String criterion : advancements.getOrStartProgress(advancement).getRemainingCriteria()) {
+            advancements.award(advancement, criterion);
+        }
     }
 
     // 던진 사람만 주울 수 있다 (삼지창과 같은 규칙)
