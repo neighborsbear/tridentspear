@@ -4,6 +4,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
@@ -49,6 +50,20 @@ public class ServerPayloadHandler {
             return;
         }
 
+        // 급류: 던지는 대신 돌진한다. 물이나 비 속에서만 쓸 수 있다
+        if (SpearRiptide.strength(player, stack) > 0.0F) {
+            if (!player.isInWaterOrRain()) {
+                tridentspear.LOGGER.info("[server] riptide rejected: not in water or rain");
+                return;
+            }
+            stack.hurtWithoutBreaking(1, player);
+            SpearRiptide.launch(player, stack);
+            level.playSound(null, player, ThrowSounds.forStack(stack), SoundSource.PLAYERS, 1.0F, 1.0F);
+            player.stopUsingItem();
+            tridentspear.LOGGER.info("[server] riptide item={}", BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            return;
+        }
+
         // 던질 창 1개의 복사본을 만들고, 던질 때 내구도를 1 깎는다
         ItemStack thrownStack = stack.copyWithCount(1);
         thrownStack.hurtWithoutBreaking(1, player);
@@ -66,7 +81,7 @@ public class ServerPayloadHandler {
 
         level.addFreshEntity(thrown);
 
-        // 던지는 소리: 지금은 바닐라 삼지창 소리를 쓴다 (나중에 아이템별 소리로 확장)
+        // 던지는 소리: 인챈트가 지정한 소리가 있으면 그것, 없으면 바닐라 삼지창 소리
         thrown.playSound(ThrowSounds.forStack(thrownStack), 1.0F, 1.0F);
 
         // 진행 중이던 우클릭 차징(돌격)은 끝낸다

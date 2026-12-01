@@ -51,6 +51,11 @@ public class tridentspearClient {
         tridentspear.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
     }
 
+    // 급류가 붙어 있는데 물이나 비 밖이라서, 던지기를 할 수 없는 상태인지
+    private static boolean riptideBlocked(LocalPlayer player, ItemStack stack) {
+        return SpearRiptide.strength(player, stack) > 0.0F && !player.isInWaterOrRain();
+    }
+
     // 매 클라이언트 틱(1초에 20번)마다 실행된다
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
@@ -71,6 +76,11 @@ public class tridentspearClient {
         if (!throwCharging) {
             // 아직 확정 전: 우클릭 차징(아이템 사용) 중에 좌클릭을 새로 누르면 즉시 던지기 차징을 시작한다
             if (player.isUsingItem() && attackPressed) {
+                // 38단계: 급류가 붙어 있는데 물이나 비 밖이면 던지기 차징을 시작하지 않는다
+                // (던질 수 없으니 자세도 나오지 않게 한다. 우클릭 돌격은 그대로 된다)
+                if (riptideBlocked(player, player.getUseItem())) {
+                    return;
+                }
                 throwCharging = true;
                 throwChargeTicks = 1;
                 latchedHand = player.getUsedItemHand();
@@ -91,6 +101,12 @@ public class tridentspearClient {
             return;
         }
 
+        // 38단계: 물에서 차징을 시작했다가 물 밖으로 나가면 던지기 차징을 취소한다 (자세도 같이 사라진다)
+        if (riptideBlocked(player, held)) {
+            cancelThrow("riptide out of water");
+            return;
+        }
+
         if (attackDown) {
             throwChargeTicks++;
             ThrowPoseState.set(latchedEntityId, latchedHand, throwChargeTicks);
@@ -103,9 +119,20 @@ public class tridentspearClient {
                     enough);
 
             if (enough) {
-                // 충분히 차징했을 때만 서버에 던져달라고 요청한다
-                ClientPacketDistributor.sendToServer(
-                        new ThrowRequestPayload(latchedHand == InteractionHand.OFF_HAND, throwChargeTicks));
+                boolean offHand = latchedHand == InteractionHand.OFF_HAND;
+                ItemStack riptideStack = player.getItemInHand(latchedHand);
+                boolean lastDurability = !player.getAbilities().instabuild && riptideStack.nextDamageWillBreak();
+                if (SpearRiptide.strength(player, riptideStack) > 0.0F) {
+                    // 급류: 던지는 대신 돌진한다. 물이나 비 속에서만 쓸 수 있다 (바닐라 삼지창과 같은 규칙)
+                    if (player.isInWaterOrRain() && !lastDurability) {
+                        // 내 화면에서도 바로 움직이도록 클라이언트에서도 같은 동작을 한다
+                        SpearRiptide.launch(player, riptideStack);
+                        ClientPacketDistributor.sendToServer(new ThrowRequestPayload(offHand, throwChargeTicks));
+                    }
+                } else {
+                    // 충분히 차징했을 때만 서버에 던져달라고 요청한다
+                    ClientPacketDistributor.sendToServer(new ThrowRequestPayload(offHand, throwChargeTicks));
+                }
             }
             resetThrow();
         }

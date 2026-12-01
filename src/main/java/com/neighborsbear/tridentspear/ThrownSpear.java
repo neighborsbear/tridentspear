@@ -7,6 +7,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,9 +31,14 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
     // 클라이언트가 창 모양을 그릴 수 있도록, 던진 아이템을 서버에서 클라이언트로 동기화한다
     private static final EntityDataAccessor<ItemStack> DATA_SPEAR_ITEM =
             SynchedEntityData.defineId(ThrownSpear.class, EntityDataSerializers.ITEM_STACK);
+    // 충성 수치(돌아오는 가속도). 0이면 돌아오지 않는다. 클라이언트에서도 같은 움직임을 계산하려고 동기화한다
+    private static final EntityDataAccessor<Byte> DATA_LOYALTY =
+            SynchedEntityData.defineId(ThrownSpear.class, EntityDataSerializers.BYTE);
 
     // 이미 피해를 줬는지 (한 번 맞히면 더 이상 다른 대상을 맞히지 않는다)
     private boolean dealtDamage = false;
+    // 돌아오기 시작한 뒤 지난 틱 수 (돌아오는 소리를 한 번만 내려고 센다)
+    private int returnTicks = 0;
 
     // 월드 로드, 네트워크 생성용 생성자
     public ThrownSpear(EntityType<? extends ThrownSpear> type, Level level) {
@@ -41,14 +47,25 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
 
     // 플레이어가 던질 때 쓰는 생성자
     public ThrownSpear(Level level, LivingEntity owner, ItemStack stack) {
-        super(ModEntities.THROWN_SPEAR.get(), owner, level, stack, null);
+        super(ModEntities.THROWN_SPEAR.get(), owner, level, stack, stack);
         this.entityData.set(DATA_SPEAR_ITEM, stack.copy());
+        this.entityData.set(DATA_LOYALTY, loyaltyFromStack(stack));
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_SPEAR_ITEM, ItemStack.EMPTY);
+        builder.define(DATA_LOYALTY, (byte) 0);
+    }
+
+    // 던진 아이템의 충성 인챈트 수치를 읽는다 (서버에서만 계산할 수 있다)
+    private byte loyaltyFromStack(ItemStack stack) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            int value = (int) EnchantmentHelper.getTridentReturnToOwnerAcceleration(serverLevel, stack, this);
+            return (byte) Math.max(0, Math.min(127, value));
+        }
+        return 0;
     }
 
     // ItemSupplier: 렌더러가 이 아이템 모양으로 그린다
@@ -63,7 +80,7 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         return new ItemStack(Items.STICK);
     }
 
-    // 인챈트 효과는 던진 아이템에서 읽는다.
+    // 인챈트 효과는 던진 아이템에서 읽는다
     // 서버에서는 줍기용 원본 스택을, 클라이언트에서는 동기화된 스택을 쓴다 (클라이언트는 원본 스택을 모른다)
     @Override
     public ItemStack getWeaponItem() {
@@ -81,13 +98,62 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         return 0.99F;
     }
 
+    // 던진 사람에게 돌아올 수 있는 상태인지
+    private boolean canReturnTo(Entity owner) {
+        if (!owner.isAlive()) {
+            return false;
+        }
+        return !(owner instanceof ServerPlayer) || !owner.isSpectator();
+    }
+
     @Override
     public void tick() {
         // 땅에 박힌 지 조금 지나면 더 이상 대상을 맞히지 않는다
         if (this.inGroundTime > 4) {
             this.dealtDamage = true;
         }
+
+        // 충성: 맞히거나 박힌 뒤에는 던진 사람에게 돌아온다
+        byte loyalty = this.entityData.get(DATA_LOYALTY);
+        Entity owner = this.getOwner();
+        if (loyalty > 0 && (this.dealtDamage || this.isNoPhysics()) && owner != null) {
+            if (!canReturnTo(owner)) {
+                // 주인이 죽었거나 관전 모드면, 그 자리에 아이템을 떨어뜨리고 사라진다
+                if (this.level() instanceof ServerLevel serverLevel && this.pickup == AbstractArrow.Pickup.ALLOWED) {
+                    this.spawnAtLocation(serverLevel, this.getPickupItem(), 0.1F);
+                }
+                this.discard();
+            } else {
+                // 벽을 통과하며 주인의 눈 위치를 향해 가속한다
+                this.setNoPhysics(true);
+                Vec3 toOwner = owner.getEyePosition().subtract(this.position());
+                this.setPosRaw(this.getX(), this.getY() + toOwner.y * 0.015D * loyalty, this.getZ());
+                double acceleration = 0.05D * loyalty;
+                this.setDeltaMovement(this.getDeltaMovement().scale(0.95D).add(toOwner.normalize().scale(acceleration)));
+                if (this.returnTicks == 0) {
+                    this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
+                }
+                this.returnTicks++;
+            }
+        }
+
         super.tick();
+    }
+
+    // 충성으로 돌아오는 중에는 시간이 지나도 사라지지 않는다
+    @Override
+    protected void tickDespawn() {
+        byte loyalty = this.entityData.get(DATA_LOYALTY);
+        if (this.pickup != AbstractArrow.Pickup.ALLOWED || loyalty <= 0) {
+            super.tickDespawn();
+        }
+    }
+
+    // 돌아오는 중에는 던진 사람의 인벤토리로 바로 들어간다
+    @Override
+    protected boolean tryPickup(Player player) {
+        return super.tryPickup(player)
+                || (this.isNoPhysics() && this.ownedBy(player) && player.getInventory().add(this.getPickupItem()));
     }
 
     // 한 번에 하나의 대상만 맞힌다
@@ -158,5 +224,6 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         super.readAdditionalSaveData(input);
         this.dealtDamage = input.getBooleanOr("DealtDamage", false);
         this.entityData.set(DATA_SPEAR_ITEM, this.getPickupItemStackOrigin().copy());
+        this.entityData.set(DATA_LOYALTY, loyaltyFromStack(this.getPickupItemStackOrigin()));
     }
 }
