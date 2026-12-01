@@ -24,8 +24,12 @@ public class SpearThrowClientExtensions implements IClientItemExtensions {
         if (entry != null && entry.hand() == hand) {
             return HumanoidModel.ArmPose.THROW_TRIDENT;
         }
-        // 우클릭 차징(돌격) 중에는 창 자세를 쓴다. 바닐라는 삼지창을 이 경우에도 삼지창 자세로 처리한다
-        if (entity.getUsedItemHand() == hand && entity.getUseItemRemainingTicks() > 0) {
+        // 삼지창 계열(사용 모션이 삼지창)로 우클릭 차징(돌격) 중이면 창 자세를 쓴다.
+        // 바닐라는 삼지창을 이 경우에도 삼지창 자세로 처리해서 여기서 바꿔준다.
+        // 삼지창이 아닌 창은 바닐라나 그 모드가 원래 정하는 자세를 존중해서 null을 돌려준다
+        if (stack.getUseAnimation() == ItemUseAnimation.TRIDENT
+                && entity.getUsedItemHand() == hand
+                && entity.getUseItemRemainingTicks() > 0) {
             return HumanoidModel.ArmPose.SPEAR;
         }
         // null이면 바닐라가 평소처럼 정한다

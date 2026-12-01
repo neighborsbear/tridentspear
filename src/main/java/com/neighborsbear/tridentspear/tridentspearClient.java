@@ -42,18 +42,36 @@ public class tridentspearClient {
         return riptideOutOfWater || lastDurability;
     }
 
+    // 던지기 차징 자세의 시작/끝을 서버에 알린다 (서버가 근처의 다른 플레이어에게 전달한다)
+    private static void sendPose(boolean active, boolean offHand) {
+        // 월드를 나가는 중에는 연결이 없을 수 있다
+        if (Minecraft.getInstance().getConnection() != null) {
+            ClientPacketDistributor.sendToServer(new ThrowPosePayload(active, offHand));
+        }
+    }
+
     // 매 클라이언트 틱(1초에 20번)마다 실행된다
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
 
-        // 월드에 들어가 있지 않거나 화면(메뉴, 인벤토리)이 열려 있으면 취소한다
-        if (player == null || mc.screen != null) {
-            cancelThrow("player/screen");
+        // 월드에 들어가 있지 않으면: 기억해 둔 던지기 자세를 모두 지우고 취소한다
+        if (player == null) {
+            ThrowPoseState.clearAll();
+            cancelThrow("no player");
             prevAttackDown = false;
             return;
         }
+        // 화면(메뉴, 인벤토리)이 열려 있으면 취소한다
+        if (mc.screen != null) {
+            cancelThrow("screen");
+            prevAttackDown = false;
+            return;
+        }
+
+        // 월드에서 사라진 다른 플레이어의 자세 기록을 지운다
+        ThrowPoseState.removeMissing(mc.level);
 
         boolean attackDown = mc.options.keyAttack.isDown(); // 좌클릭 키가 눌려 있는가
         boolean attackPressed = attackDown && !prevAttackDown; // 이번 틱에 새로 눌렀는가
@@ -72,6 +90,8 @@ public class tridentspearClient {
                 latchedItem = player.getUseItem().getItem();
                 latchedEntityId = player.getId();
                 ThrowPoseState.set(latchedEntityId, latchedHand, throwChargeTicks);
+                // 다른 플레이어 화면에도 자세가 보이도록 서버에 알린다
+                sendPose(true, latchedHand == InteractionHand.OFF_HAND);
                 tridentspear.LOGGER.debug("[throw] START item={} rightUsingTicks={}",
                         BuiltInRegistries.ITEM.getKey(latchedItem),
                         player.getTicksUsingItem());
@@ -129,6 +149,10 @@ public class tridentspearClient {
     }
 
     private static void resetThrow() {
+        // 던지기 차징 중이었다면, 끝났다고 서버에 알린다 (다른 플레이어 화면의 자세도 사라진다)
+        if (throwCharging) {
+            sendPose(false, false);
+        }
         // 던지기 자세 표시를 지운다
         if (latchedEntityId != -1) {
             ThrowPoseState.clear(latchedEntityId);

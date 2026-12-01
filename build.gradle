@@ -58,6 +58,15 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
+        // 두 번째 클라이언트: LAN 멀티플레이 테스트용
+        // 사용자 이름(Dev2)과 게임 폴더(run2)가 첫 번째 클라이언트와 달라야 한다
+        client2 {
+            client()
+            gameDirectory = project.file('run2')
+            programArguments.addAll '--username', 'Dev2'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
         server {
             server()
             programArgument '--nogui'
