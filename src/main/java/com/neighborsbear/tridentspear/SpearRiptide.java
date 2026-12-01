@@ -26,7 +26,7 @@ public class SpearRiptide {
 
         player.push(dx * strength / length, dy * strength / length, dz * strength / length);
         // 20틱 동안 돌진하며 부딪힌 상대에게 아이템의 공격 피해를 준다
-        player.startAutoSpinAttack(20, ThrowDamage.fromStack(stack), stack);
+        player.startAutoSpinAttack(20, TuningConfig.throwDamage(stack, ThrowDamage.fromStack(stack)), stack);
         if (player.onGround()) {
             // 땅에 붙어 있으면 살짝 띄워서 마찰에 걸리지 않게 한다
             player.move(MoverType.SELF, new Vec3(0.0D, 1.2D, 0.0D));

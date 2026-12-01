@@ -178,7 +178,7 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         DamageSource source = this.damageSources().trident(this, attacker);
 
         // 던진 창 아이템의 공격 피해를 읽는다 (최소 피해보다 낮으면 최소 피해)
-        float damage = ThrowDamage.fromStack(this.getWeaponItem());
+        float damage = TuningConfig.throwDamage(this.getWeaponItem(), ThrowDamage.fromStack(this.getWeaponItem()));
         if (this.level() instanceof ServerLevel serverLevel) {
             // 날카로움 같은 인챈트 효과를 던진 아이템 기준으로 반영한다
             damage = EnchantmentHelper.modifyDamage(serverLevel, this.getWeaponItem(), target, source, damage);

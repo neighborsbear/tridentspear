@@ -1,16 +1,20 @@
 package com.neighborsbear.tridentspear;
 
+import java.util.Map;
+
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.KineticWeapon;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 
-// 바닐라 삼지창에 창의 기능(찌르기, 돌격)을 입힌다
+// 바닐라 삼지창에 창의 기능(찌르기, 돌격)을 입히고, 설정 파일의 돌격 항목을 아이템 기본값에 적용한다
 @EventBusSubscriber(modid = tridentspear.MODID)
 public class ModItemComponents {
 
@@ -30,7 +34,7 @@ public class ModItemComponents {
             KineticWeapon fromNetherite = netherite.get(DataComponents.KINETIC_WEAPON);
             KineticWeapon fromDiamond = Items.DIAMOND_SPEAR.components().get(DataComponents.KINETIC_WEAPON);
             if (fromNetherite != null && fromDiamond != null) {
-                builder.set(DataComponents.KINETIC_WEAPON, new KineticWeapon(
+                KineticWeapon mixed = new KineticWeapon(
                         fromDiamond.contactCooldownTicks(),
                         fromDiamond.delayTicks(),
                         fromDiamond.dismountConditions(),
@@ -39,10 +43,28 @@ public class ModItemComponents {
                         fromDiamond.forwardMovement(),
                         fromNetherite.damageMultiplier(),
                         fromDiamond.sound(),
-                        fromDiamond.hitSound()));
+                        fromDiamond.hitSound());
+                // 설정 파일에 삼지창의 돌격 항목이 있으면 위의 기본값 위에 덮어쓴다
+                builder.set(DataComponents.KINETIC_WEAPON, TuningConfig.applyCharge(Items.TRIDENT, mixed));
             }
         });
-        tridentspear.LOGGER.info("[trident] spear components applied to trident");
+        tridentspear.LOGGER.debug("[trident] spear components applied to trident");
+
+        // 설정 파일에 돌격 항목이 있는 다른 아이템(다른 모드의 창 포함)에도 적용한다
+        for (Map.Entry<Item, TuningConfig.ItemTuning> entry : TuningConfig.all().entrySet()) {
+            Item item = entry.getKey();
+            if (item == Items.TRIDENT || !entry.getValue().hasChargeSettings()) {
+                continue;
+            }
+            KineticWeapon base = item.components().get(DataComponents.KINETIC_WEAPON);
+            if (base == null) {
+                tridentspear.LOGGER.warn("[config] {} has no kinetic weapon component; charge settings ignored",
+                        BuiltInRegistries.ITEM.getKey(item));
+                continue;
+            }
+            event.modify(item, builder ->
+                    builder.set(DataComponents.KINETIC_WEAPON, TuningConfig.applyCharge(item, base)));
+        }
     }
 
     private static <T> void copy(DataComponentPatch.Builder builder, DataComponentMap from, DataComponentType<T> type) {
