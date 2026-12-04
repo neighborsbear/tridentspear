@@ -51,12 +51,12 @@ public class ThrownSpearRenderer extends EntityRenderer<ThrownSpear, ThrownSpear
 
         poseStack.pushPose();
         // 날아가는 방향으로 눕힌다 (삼지창 렌더러와 같은 기본 회전)
-        poseStack.mulPose(Axis.YP.rotationDegrees(state.yRot - 90.0F));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(state.xRot + 90.0F));
+        poseStack.rotateDegrees(Axis.YP, state.yRot - 90.0F);
+        poseStack.rotateDegrees(Axis.ZP, state.xRot + 90.0F);
         // 손에 든 모델의 자세를 보정한다
-        poseStack.mulPose(Axis.XP.rotationDegrees(v[0]));
-        poseStack.mulPose(Axis.YP.rotationDegrees(v[1]));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(v[2]));
+        poseStack.rotateDegrees(Axis.XP, v[0]);
+        poseStack.rotateDegrees(Axis.YP, v[1]);
+        poseStack.rotateDegrees(Axis.ZP, v[2]);
         poseStack.translate(v[3], v[4], v[5]);
 
         state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);

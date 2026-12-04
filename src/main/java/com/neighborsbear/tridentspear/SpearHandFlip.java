@@ -31,14 +31,14 @@ public class SpearHandFlip {
         if (entry != null && entry.hand() == hand) {
             // 삼지창 계열은 손 모델이 이미 팔을 든 자세에 맞춰져 있어서 돌리지 않는다
             if (!isTrident) {
-                poseStack.mulPose(Axis.ZP.rotationDegrees(SPEAR_THROW_FLIP_DEGREES));
+                poseStack.rotateDegrees(Axis.ZP, SPEAR_THROW_FLIP_DEGREES);
             }
             return;
         }
 
         // 삼지창으로 우클릭 차징(돌격) 중: 자세가 창 자세로 바뀌어서, 삼지창을 뒤집어 방향을 맞춘다
         if (isTrident && avatar.isUsingItem && avatar.useItemHand == hand) {
-            poseStack.mulPose(Axis.ZP.rotationDegrees(TRIDENT_CHARGE_FLIP_DEGREES));
+            poseStack.rotateDegrees(Axis.ZP, TRIDENT_CHARGE_FLIP_DEGREES);
         }
     }
 }

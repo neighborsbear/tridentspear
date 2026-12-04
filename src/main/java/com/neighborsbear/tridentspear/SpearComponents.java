@@ -15,8 +15,8 @@ import net.minecraft.world.item.component.PiercingWeapon;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.component.UseEffects;
 
-// 삼지창에 붙일 창 컴포넌트 값. 새 방식/옛 방식 양쪽에서 쓰므로 Initializer를 참조하지 않는다.
-// 26.1부터는 이 시점에 다른 아이템의 components()를 읽을 수 없어서 (아직 묶이기 전이라 크래시)
+// 삼지창에 붙일 창 컴포넌트 값.
+// 이 시점에는 다른 아이템의 components()를 읽을 수 없어서 (아직 묶이기 전이라 크래시)
 // 바닐라 창의 값을 코드로 옮겨 적었다.
 final class SpearComponents {
 
@@ -33,7 +33,7 @@ final class SpearComponents {
         builder.set(DataComponents.ATTACK_RANGE,
                 new AttackRange(2.0F, 4.5F, 2.0F, 6.5F, 0.125F, 0.5F));
         builder.set(DataComponents.MINIMUM_ATTACK_CHARGE, 1.0F);
-        builder.set(DataComponents.SWING_ANIMATION,
+        builder.set(DataComponents.ATTACK_ANIMATION,
                 new SwingAnimation(SwingAnimationType.STAB, (int) (1.15F * 20)));
         builder.set(DataComponents.USE_EFFECTS, new UseEffects(true, false, 1.0F));
 

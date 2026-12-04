@@ -3,9 +3,11 @@ package com.neighborsbear.tridentspear;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.effects.SpearAnimations;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -37,9 +39,15 @@ public class SpearThrowClientExtensions implements IClientItemExtensions {
     }
 
     // 1인칭 손 변환
+    // 26.3부터 두 번째 인자가 LocalPlayer가 아니라 PlayerRenderState로 바뀌었다.
+    // 렌더 상태는 항상 메인 클라이언트 플레이어의 것이므로, 기존 로직을 그대로 쓰려고 LocalPlayer를 직접 가져온다
     @Override
-    public boolean applyForgeHandTransform(PoseStack poseStack, LocalPlayer player, HumanoidArm arm,
+    public boolean applyForgeHandTransform(PoseStack poseStack, PlayerRenderState playerRenderState, HumanoidArm arm,
                                            ItemStack itemInHand, float partialTick, float equipProcess, float swingProcess) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return false;
+        }
         InteractionHand hand = arm == player.getMainArm() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         int side = arm == HumanoidArm.RIGHT ? 1 : -1;
 
@@ -51,9 +59,9 @@ public class SpearThrowClientExtensions implements IClientItemExtensions {
 
             // 삼지창 차징 자세
             poseStack.translate(side * -0.5F, 0.7F, 0.1F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-55.0F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(side * 35.3F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(side * -9.785F));
+            poseStack.rotateDegrees(Axis.XP, -55.0F);
+            poseStack.rotateDegrees(Axis.YP, side * 35.3F);
+            poseStack.rotateDegrees(Axis.ZP, side * -9.785F);
 
             float time = entry.chargeTicks() + partialTick;
             float progress = Math.min(time / 10.0F, 1.0F);
@@ -63,7 +71,7 @@ public class SpearThrowClientExtensions implements IClientItemExtensions {
             }
             poseStack.translate(0.0F, 0.0F, progress * 0.2F);
             poseStack.scale(1.0F, 1.0F, 1.0F + progress * 0.2F);
-            poseStack.mulPose(Axis.YN.rotationDegrees(side * 45.0F));
+            poseStack.rotateDegrees(Axis.YN, side * 45.0F);
 
             // true: 바닐라 변환은 건너뛴다 (아이템 그리기는 바닐라가 이어서 한다)
             return true;
