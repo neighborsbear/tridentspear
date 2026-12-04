@@ -3,7 +3,6 @@ package com.neighborsbear.tridentspear;
 import java.util.Map;
 
 import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,7 +19,7 @@ public class ModItemComponents {
 
     @SubscribeEvent
     public static void modifyDefaultComponents(ModifyDefaultComponentsEvent event) {
-        event.modify(Items.TRIDENT, builder -> {
+        event.modify(Items.TRIDENT, (builder, lookup, target) -> {
             // 찌르기와 공격 범위 등은 바닐라 네더라이트 창에서 그대로 가져온다 (삼지창의 공격력과 공격 속도는 그대로 둔다)
             DataComponentMap netherite = Items.NETHERITE_SPEAR.components();
             copy(builder, netherite, DataComponents.PIERCING_WEAPON);       // 좌클릭 찌르기
@@ -62,12 +61,12 @@ public class ModItemComponents {
                         BuiltInRegistries.ITEM.getKey(item));
                 continue;
             }
-            event.modify(item, builder ->
+            event.modify(item, (builder, lookup, target) ->
                     builder.set(DataComponents.KINETIC_WEAPON, TuningConfig.applyCharge(item, base)));
         }
     }
 
-    private static <T> void copy(DataComponentPatch.Builder builder, DataComponentMap from, DataComponentType<T> type) {
+    private static <T> void copy(DataComponentMap.Builder builder, DataComponentMap from, DataComponentType<T> type) {
         T value = from.get(type);
         if (value != null) {
             builder.set(type, value);
