@@ -29,7 +29,7 @@
               "condition": "minecraft:damage_source_properties",
               "predicate": {
                 "direct_entity": {
-                  "type": "#tridentspear:thrown_weapons"
+                  "minecraft:entity_type": "#tridentspear:thrown_weapons"
                 }
               }
             }

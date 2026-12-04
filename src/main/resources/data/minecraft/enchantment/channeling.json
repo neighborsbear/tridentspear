@@ -32,7 +32,7 @@
               "condition": "minecraft:entity_properties",
               "entity": "this",
               "predicate": {
-                "type": "#tridentspear:channeling_projectiles"
+                "minecraft:entity_type": "#tridentspear:channeling_projectiles"
               }
             },
             {
@@ -87,7 +87,7 @@
               "condition": "minecraft:entity_properties",
               "entity": "direct_attacker",
               "predicate": {
-                "type": "#tridentspear:channeling_projectiles"
+                "minecraft:entity_type": "#tridentspear:channeling_projectiles"
               }
             }
           ]

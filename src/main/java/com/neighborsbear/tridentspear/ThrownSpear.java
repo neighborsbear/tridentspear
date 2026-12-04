@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ItemSupplier;
@@ -193,7 +194,7 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         if (target.hurtOrSimulate(source, damage)) {
             // 발전 과제: 던져서 몹에게 피해를 줬으면 발전 과제를 준다
             awardThrowAdvancement();
-            if (target.getType() == EntityType.ENDERMAN) {
+            if (target.getType() == EntityTypes.ENDERMAN) {
                 return;
             }
             if (this.level() instanceof ServerLevel serverLevel) {

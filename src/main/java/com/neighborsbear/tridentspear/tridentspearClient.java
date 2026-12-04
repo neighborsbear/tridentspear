@@ -64,7 +64,7 @@ public class tridentspearClient {
             return;
         }
         // 화면(메뉴, 인벤토리)이 열려 있으면 취소한다
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             cancelThrow("screen");
             prevAttackDown = false;
             return;
