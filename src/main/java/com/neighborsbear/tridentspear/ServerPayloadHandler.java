@@ -75,8 +75,11 @@ public class ServerPayloadHandler {
             // 크리에이티브: 손에 창이 그대로 남으므로, 던진 창은 크리에이티브만 주울 수 있게 한다
             thrown.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
         } else {
-            // 서바이벌: 손에서 창이 사라진다
-            player.setItemInHand(hand, ItemStack.EMPTY);
+            // 서바이벌: 손에서 창 1개가 사라진다 (다른 모드가 창을 겹칠 수 있게 했으면 나머지는 남는다)
+            stack.shrink(1);
+            if (stack.isEmpty()) {
+                player.setItemInHand(hand, ItemStack.EMPTY);
+            }
         }
 
         level.addFreshEntity(thrown);

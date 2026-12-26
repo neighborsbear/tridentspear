@@ -21,7 +21,9 @@ public class ModEvents {
     @SubscribeEvent
     public static void onUseItemStop(LivingEntityUseItemEvent.Stop event) {
         ItemStack stack = event.getItem();
-        if (stack.getItem() instanceof TridentItem && stack.has(DataComponents.KINETIC_WEAPON)) {
+        // 플레이어만 해당한다. 드라운드 같은 몹의 삼지창은 바닐라 그대로 둔다
+        if (event.getEntity() instanceof Player
+                && stack.getItem() instanceof TridentItem && stack.has(DataComponents.KINETIC_WEAPON)) {
             // 취소하면 아이템에 "사용을 멈췄다"는 알림이 가지 않아서, 바닐라 던지기와 급류가 실행되지 않는다
             event.setCanceled(true);
         }
@@ -55,7 +57,8 @@ public class ModEvents {
         ItemStack stack = event.getItem();
         KineticWeapon kinetic = stack.get(DataComponents.KINETIC_WEAPON);
         // 바닐라 창은 Item.use가 돌격 사운드를 내지만, 삼지창은 자체 use가 그걸 하지 않아서 여기서 낸다
-        if (kinetic == null || !(stack.getItem() instanceof TridentItem)) {
+        // 몹의 삼지창은 돌격하지 않으므로 소리도 내지 않는다
+        if (!(entity instanceof Player) || kinetic == null || !(stack.getItem() instanceof TridentItem)) {
             return;
         }
 
