@@ -50,6 +50,11 @@ public class ThrowPoseSync {
                 && player.getUseItem().has(DataComponents.KINETIC_WEAPON);
     }
 
+    // 자세를 시작한 뒤에는 우클릭을 떼도 좌클릭만으로 차징이 이어지므로, 아이템을 들고 있는지만 본다
+    private static boolean isHoldingThrowable(ServerPlayer player, InteractionHand hand) {
+        return player.isAlive() && player.getItemInHand(hand).has(DataComponents.KINETIC_WEAPON);
+    }
+
     private static void stop(ServerPlayer player) {
         if (ACTIVE.remove(player.getUUID()) != null) {
             broadcast(player, false, InteractionHand.MAIN_HAND);
@@ -62,7 +67,19 @@ public class ThrowPoseSync {
                 new ThrowPoseBroadcastPayload(player.getId(), active, hand == InteractionHand.OFF_HAND));
     }
 
-    // 매 틱: 아이템 사용을 멈췄거나 죽었거나 손이 바뀌었으면 자세를 끝낸다
+    // 차징 도중에 이 플레이어가 보이기 시작한 사람에게도 자세를 알려준다
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer viewer) {
+            InteractionHand hand = ACTIVE.get(target.getUUID());
+            if (hand != null) {
+                PacketDistributor.sendToPlayer(viewer,
+                        new ThrowPoseBroadcastPayload(target.getId(), true, hand == InteractionHand.OFF_HAND));
+            }
+        }
+    }
+
+    // 매 틱: 죽었거나 손에 던질 아이템이 없으면 자세를 끝낸다
     // (클라이언트의 "끝" 알림이 빠져도 다른 사람 화면에 자세가 남지 않게 한다)
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -73,7 +90,7 @@ public class ThrowPoseSync {
         if (hand == null) {
             return;
         }
-        if (!isUsingThrowable(player, hand)) {
+        if (!isHoldingThrowable(player, hand)) {
             stop(player);
         }
     }

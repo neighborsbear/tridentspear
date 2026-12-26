@@ -34,6 +34,11 @@ base {
     archivesName = mod_id
 }
 
+tasks.named('jar', Jar).configure {
+    // jar 이름: 모드 id-모드 버전-로더-마인크래프트 버전
+    archiveClassifier = "neoforge-${minecraft_version}"
+}
+
 // Mojang ships Java 21 to end users in 1.21.11, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
