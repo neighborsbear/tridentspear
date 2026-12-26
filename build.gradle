@@ -34,6 +34,11 @@ base {
     archivesName = mod_id
 }
 
+tasks.named('jar', Jar).configure {
+    // jar 이름: 모드 id-모드 버전-로더-마인크래프트 버전
+    archiveClassifier = "neoforge-${minecraft_version}"
+}
+
 // Minecraft 26.1 and newer run on Java 25, so mods should target Java 25.
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
